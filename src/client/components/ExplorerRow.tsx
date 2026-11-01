@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react'
-import css from './explorer.module.css'
-import type { FsEntry } from './api.ts'
-import type { SingleClickAction } from './options.ts'
-import { renderFileIcon } from './vscode-theme.tsx'
-import { setupDragStart, setupDragEnd, type DragExplorerItem } from './drag-drop.ts'
+import css from '../explorer.module.css'
+import type { FsEntry } from '../utils/api.ts'
+import type { SingleClickAction } from '../utils/options.ts'
+import { renderFileIcon } from '../utils/vscode-theme.tsx'
+import { setupDragStart, setupDragEnd, type DragExplorerItem } from '../utils/drag-drop.ts'
 
 interface ExplorerRowProps {
   entry: FsEntry
@@ -11,6 +11,7 @@ interface ExplorerRowProps {
   isExpanded: boolean
   isSelected: boolean
   isFocused: boolean
+  isRenaming?: boolean
   gitStatus?: string
   relativePath: string
   compactChain?: FsEntry[]
@@ -26,6 +27,8 @@ interface ExplorerRowProps {
   onContextMenu: (e: React.MouseEvent) => void
   onInsertReference: () => void
   onCopyRelativePath: () => void
+  onStartRename?: () => void
+  onCancelRename?: () => void
   onRenameSubmit: (newName: string) => void
   onDelete: () => void
 }
@@ -36,6 +39,7 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
   isExpanded,
   isSelected,
   isFocused,
+  isRenaming = false,
   gitStatus,
   relativePath,
   compactChain,
@@ -51,19 +55,30 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
   onContextMenu,
   onInsertReference,
   onCopyRelativePath,
+  onStartRename,
+  onCancelRename,
   onRenameSubmit,
   onDelete,
 }) => {
-  const [isRenaming, setIsRenaming] = useState(false)
   const [renameVal, setRenameVal] = useState(entry.name)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (isRenaming) {
-      inputRef.current?.focus()
-      inputRef.current?.select()
+      setRenameVal(entry.name)
+      requestAnimationFrame(() => {
+        if (inputRef.current) {
+          inputRef.current.focus()
+          const dotIndex = entry.isDir ? -1 : entry.name.lastIndexOf('.')
+          if (dotIndex > 0) {
+            inputRef.current.setSelectionRange(0, dotIndex)
+          } else {
+            inputRef.current.select()
+          }
+        }
+      })
     }
-  }, [isRenaming])
+  }, [isRenaming, entry.name, entry.isDir])
 
   const handleDragStart = (e: React.DragEvent) => {
     const item: DragExplorerItem = {
@@ -77,25 +92,35 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
 
   const handleRenameKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
+      e.stopPropagation()
       const trimmed = renameVal.trim()
       if (trimmed && trimmed !== entry.name) {
         onRenameSubmit(trimmed)
+      } else {
+        onCancelRename?.()
       }
-      setIsRenaming(false)
     } else if (e.key === 'Escape') {
+      e.stopPropagation()
       setRenameVal(entry.name)
-      setIsRenaming(false)
+      onCancelRename?.()
     }
   }
 
-  // Display label: if compactFolders is on and compactChain has elements, join their names (e.g. "vscode/antigravity-quota-context")
+  const handleRenameBlur = () => {
+    const trimmed = renameVal.trim()
+    if (trimmed && trimmed !== entry.name) {
+      onRenameSubmit(trimmed)
+    } else {
+      onCancelRename?.()
+    }
+  }
+
   const displayName = compactFolders && compactChain && compactChain.length > 1
     ? compactChain.map((c) => c.name).join('/')
     : (compactFolders && entry.compactName
       ? entry.compactName
       : entry.name)
 
-  // Git status styling
   let gitClass = ''
   let gitLetter = ''
   if (gitStatus) {
@@ -108,6 +133,9 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
     } else if (gitStatus.includes('D')) {
       gitClass = css.gitDeleted
       gitLetter = 'D'
+    } else if (gitStatus.includes('R')) {
+      gitClass = css.gitModified
+      gitLetter = 'R'
     }
   }
 
@@ -118,6 +146,7 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
       className={`${css.row} ${isSelected ? css.rowSelected : ''} ${isFocused ? css.rowFocused : ''}`}
       style={{ paddingLeft: `${depth * indentStep + 8}px` }}
       onClick={(e) => {
+        if (isRenaming) return
         onSelect(e)
         if (entry.isDir) {
           onToggle()
@@ -126,6 +155,7 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
         }
       }}
       onDoubleClick={(e) => {
+        if (isRenaming) return
         if (!entry.isDir) {
           e.stopPropagation()
           onDoubleClick?.()
@@ -136,7 +166,6 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
       onDragStart={handleDragStart}
       onDragEnd={setupDragEnd}
     >
-      {/* Indentation guide lines */}
       {Array.from({ length: depth }).map((_, i) => (
         <span
           key={i}
@@ -145,7 +174,6 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
         />
       ))}
 
-      {/* Expand/Collapse Chevron */}
       <span
         className={`${css.chevron} ${isExpanded ? css.chevronExpanded : ''} ${!entry.isDir ? css.chevronHidden : ''}`}
         style={!enableMotion ? { transition: 'none' } : undefined}
@@ -159,12 +187,10 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
         </svg>
       </span>
 
-      {/* Language / Folder Icon */}
       <span className={css.iconWrap}>
         {renderFileIcon(entry.name, entry.isDir, isExpanded, iconSize)}
       </span>
 
-      {/* Label or Inline Rename */}
       {isRenaming ? (
         <input
           ref={inputRef}
@@ -173,13 +199,7 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
           value={renameVal}
           onChange={(e) => setRenameVal(e.target.value)}
           onKeyDown={handleRenameKeyDown}
-          onBlur={() => {
-            const trimmed = renameVal.trim()
-            if (trimmed && trimmed !== entry.name) {
-              onRenameSubmit(trimmed)
-            }
-            setIsRenaming(false)
-          }}
+          onBlur={handleRenameBlur}
           onClick={(e) => e.stopPropagation()}
         />
       ) : (
@@ -191,10 +211,8 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
         </span>
       )}
 
-      {/* Git status badge */}
       {showGitBadges && gitLetter && <span className={`${css.gitBadge} ${gitClass}`}>{gitLetter}</span>}
 
-      {/* Hover actions */}
       {!isRenaming && (
         <div className={css.hoverActions} onClick={(e) => e.stopPropagation()}>
           <button
@@ -226,7 +244,7 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
             title="Rename (F2)"
             onClick={(e) => {
               e.stopPropagation()
-              setIsRenaming(true)
+              onStartRename?.()
             }}
           >
             <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor">

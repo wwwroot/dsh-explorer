@@ -1,13 +1,87 @@
-import React, { createElement, memo } from 'react'
+import React, { Component, type ReactNode, type ErrorInfo, memo } from 'react'
 import { ExplorerView } from './ExplorerView.tsx'
-import { attachGlobalConversationDropListener } from './drag-drop.ts'
-import { setupCaretTracker } from './conversation-draft.ts'
+import { attachGlobalConversationDropListener } from './utils/drag-drop.ts'
+import { setupCaretTracker } from './utils/conversation-draft.ts'
 
 export const inject = [
   'slots',
   'sessions',
   'locale',
 ]
+
+interface ErrorBoundaryProps {
+  children: ReactNode
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean
+  error: Error | null
+}
+
+class ExplorerErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false, error: null }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error }
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
+    console.error('[dsh-explorer] Render error:', error, errorInfo)
+  }
+
+  render(): ReactNode {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            padding: '16px',
+            color: 'var(--dsw-alias-label-primary, #ffffff)',
+            fontSize: '12px',
+            fontFamily: 'var(--dsw-font-code, monospace)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            height: '100%',
+            boxSizing: 'border-box',
+          }}
+        >
+          <div style={{ fontWeight: 600, color: 'var(--dsw-alias-danger, #f85149)' }}>
+            Explorer encountered an error
+          </div>
+          <div
+            style={{
+              fontSize: '11px',
+              opacity: 0.85,
+              wordBreak: 'break-word',
+              background: 'var(--dsw-alias-bg-hover, rgba(255, 255, 255, 0.05))',
+              padding: '8px',
+              borderRadius: '4px',
+            }}
+          >
+            {this.state.error?.message || 'Unknown render exception'}
+          </div>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false, error: null })}
+            style={{
+              padding: '6px 12px',
+              borderRadius: '6px',
+              border: '1px solid var(--dsw-alias-hairline, rgba(255, 255, 255, 0.15))',
+              background: 'var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.08))',
+              color: 'var(--dsw-alias-label-primary, #ffffff)',
+              cursor: 'pointer',
+              alignSelf: 'flex-start',
+              fontSize: '12px',
+            }}
+          >
+            Reload Explorer
+          </button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
 
 const ExplorerTabIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
@@ -25,7 +99,11 @@ const ExplorerTabTitle = memo(function ExplorerTabTitle() {
 })
 
 const ExplorerPaneBody = memo(function ExplorerPaneBody(props: { ctx?: any; sessionId?: string }) {
-  return <ExplorerView ctx={props.ctx} sessionId={props.sessionId} />
+  return (
+    <ExplorerErrorBoundary>
+      <ExplorerView ctx={props.ctx} sessionId={props.sessionId} />
+    </ExplorerErrorBoundary>
+  )
 })
 
 const ExplorerHeaderButton = ({ ctx, sessionId }: { ctx: any; sessionId?: string }) => {

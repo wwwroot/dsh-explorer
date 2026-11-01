@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream'
 import { Config, type ExplorerConfig } from './config.ts'
 import { createFsWatcherServer } from './fs-watch.ts'
 import { listDirectory, listDirectoryBatch } from './fs-tree.ts'
+import { searchDirectory } from './fs-search.ts'
 import { createDirectory, createNewFile, readFileText, removeEntry, renameEntry, writeUpload } from './fs-operations.ts'
 import { getGitStatus } from './git-status.ts'
 import { resolveTarget } from './path-security.ts'
@@ -99,6 +100,17 @@ export function apply(ctx: Context, config?: ExplorerConfig): void {
             const targetDir = resolveTarget(cwd, dirParam ?? cwd)
             const git = await getGitStatus(targetDir)
             writeOk(res, { git })
+            return true
+          }
+
+          if (pathname === '/dsh-explorer/api/search') {
+            const sessionId = url.searchParams.get('sessionId') ?? undefined
+            const cwd = resolveSessionCwd(ctx, sessionId)
+            const dirParam = url.searchParams.get('dir')
+            const q = url.searchParams.get('q') ?? ''
+            const targetDir = resolveTarget(cwd, dirParam ?? cwd)
+            const result = await searchDirectory(targetDir, q)
+            writeOk(res, { result })
             return true
           }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react'
-import css from './explorer.module.css'
-import type { ExplorerOptions, ExplorerDensity, SingleClickAction } from './options.ts'
+import css from '../explorer.module.css'
+import type { ExplorerOptions, ExplorerDensity, SingleClickAction } from '../utils/options.ts'
 
 interface ExplorerOptionsModalProps {
   options: ExplorerOptions
@@ -17,7 +17,6 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
 }) => {
   const popoverRef = useRef<HTMLDivElement>(null)
 
-  // Close on Click Outside & Escape key
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
@@ -55,7 +54,6 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
 
   return (
     <div ref={popoverRef} className={css.optionsPopover}>
-      {/* Header */}
       <div className={css.optionsHeader}>
         <div className={css.optionsHeaderTitle}>
           <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" style={{ marginRight: '6px' }}>
@@ -77,13 +75,9 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
         </div>
       </div>
 
-      {/* Body */}
       <div className={css.optionsBody}>
-        {/* Section 1: Density & Scale */}
         <div className={css.optionsSection}>
           <div className={css.optionsSectionTitle}>Scale & Density</div>
-
-          {/* Density preset buttons */}
           <div className={css.segmentGroup}>
             <button
               type="button"
@@ -108,7 +102,6 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
             </button>
           </div>
 
-          {/* Scale zoom slider */}
           <div className={css.optionsRow} style={{ marginTop: '6px' }}>
             <div className={css.optionsLabelWrap}>
               <span className={css.optionsLabel}>Zoom Scale</span>
@@ -139,7 +132,6 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
           />
         </div>
 
-        {/* Section 2: Motion & Animation */}
         <div className={css.optionsSection}>
           <div className={css.optionsSectionTitle}>Motion & Transitions</div>
           <div className={css.optionsRow}>
@@ -158,11 +150,9 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
           </div>
         </div>
 
-        {/* Section 3: File Tree Display */}
         <div className={css.optionsSection}>
           <div className={css.optionsSectionTitle}>Workspace View</div>
 
-          {/* Show hidden files */}
           <div className={css.optionsRow}>
             <div className={css.optionsLabelWrap}>
               <span className={css.optionsLabel}>Show Hidden Files</span>
@@ -178,7 +168,6 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
             </div>
           </div>
 
-          {/* Git badges */}
           <div className={css.optionsRow}>
             <div className={css.optionsLabelWrap}>
               <span className={css.optionsLabel}>Git Status Indicators</span>
@@ -194,7 +183,6 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
             </div>
           </div>
 
-          {/* Compact folders */}
           <div className={css.optionsRow}>
             <div className={css.optionsLabelWrap}>
               <span className={css.optionsLabel}>Compact Folders</span>
@@ -211,7 +199,6 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
           </div>
         </div>
 
-        {/* Section 4: Quick Workflow */}
         <div className={css.optionsSection}>
           <div className={css.optionsSectionTitle}>Interaction</div>
           <div className={css.optionsRow}>

@@ -75,6 +75,8 @@ const clientBuildResult = await build({
   format: 'cjs',
   platform: 'browser',
   target: 'es2022',
+  minify: true,
+  treeShaking: true,
   write: false,
   plugins: [cssModulePlugin],
   external: [

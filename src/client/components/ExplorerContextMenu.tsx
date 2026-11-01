@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react'
-import css from './explorer.module.css'
-import type { FsEntry } from './api.ts'
+import css from '../explorer.module.css'
+import type { FsEntry } from '../utils/api.ts'
 
 interface ContextMenuProps {
   x: number
@@ -47,7 +47,6 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
     return () => window.removeEventListener('mousedown', handleOutsideClick)
   }, [onClose])
 
-  // Adjust menu bounds if overflowing screen
   const top = Math.min(y, window.innerHeight - 260)
   const left = Math.min(x, window.innerWidth - 200)
 
@@ -156,4 +155,3 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
     </div>
   )
 }
-

@@ -107,39 +107,48 @@ export function findComposerElement(): HTMLElement | null {
  * Continuously track user selection/caret in composer.
  */
 export function recordLiveCaret(): void {
-  if (typeof document === 'undefined') return
-  const el = findComposerElement()
-  if (!el) return
+  try {
+    if (typeof document === 'undefined') return
+    const el = findComposerElement()
+    if (!el) return
 
-  if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
-    const ta = el as HTMLTextAreaElement
-    const start = ta.selectionStart
-    const end = ta.selectionEnd
-    if (typeof start === 'number' && typeof end === 'number' && Number.isFinite(start) && Number.isFinite(end)) {
-      trackedCaret = {
-        start: Math.max(0, Math.min(start, ta.value.length)),
-        end: Math.max(start, Math.min(end, ta.value.length)),
-        draft: ta.value,
-        timestamp: Date.now(),
+    if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+      const ta = el as HTMLTextAreaElement
+      const start = ta.selectionStart
+      const end = ta.selectionEnd
+      if (typeof start === 'number' && typeof end === 'number' && Number.isFinite(start) && Number.isFinite(end)) {
+        trackedCaret = {
+          start: Math.max(0, Math.min(start, ta.value.length)),
+          end: Math.max(start, Math.min(end, ta.value.length)),
+          draft: ta.value,
+          timestamp: Date.now(),
+        }
+      }
+    } else if (el.isContentEditable) {
+      const sel = window.getSelection()
+      if (sel && sel.rangeCount > 0 && sel.anchorNode && el.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0)
+        if (range && range.startContainer && el.contains(range.startContainer)) {
+          const maxOffset =
+            range.startContainer.nodeType === Node.TEXT_NODE
+              ? (range.startContainer.nodeValue?.length ?? 0)
+              : range.startContainer.childNodes.length
+          const safeOffset = Math.max(0, Math.min(range.startOffset, maxOffset))
+          const preRange = range.cloneRange()
+          preRange.selectNodeContents(el)
+          preRange.setEnd(range.startContainer, safeOffset)
+          const start = preRange.toString().length
+          const length = range.toString().length
+          trackedCaret = {
+            start,
+            end: start + length,
+            draft: el.innerText ?? el.textContent ?? '',
+            timestamp: Date.now(),
+          }
+        }
       }
     }
-  } else if (el.isContentEditable) {
-    const sel = window.getSelection()
-    if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
-      const range = sel.getRangeAt(0)
-      const preRange = range.cloneRange()
-      preRange.selectNodeContents(el)
-      preRange.setEnd(range.startContainer, range.startOffset)
-      const start = preRange.toString().length
-      const length = range.toString().length
-      trackedCaret = {
-        start,
-        end: start + length,
-        draft: el.innerText ?? el.textContent ?? '',
-        timestamp: Date.now(),
-      }
-    }
-  }
+  } catch {}
 }
 
 let caretTrackerAttached = false
