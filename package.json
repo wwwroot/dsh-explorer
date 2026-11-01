@@ -1,6 +1,6 @@
 {
   "name": "dsh-explorer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Native workspace file explorer for DeepSeek Harness with precision drag-and-drop chat insertion, motion collapse, git status badges, compact folders, and tab integration",
   "type": "module",
   "main": "lib/index.js",
@@ -91,4 +91,3 @@
     "typecheck": "tsc --noEmit"
   }
 }
-
