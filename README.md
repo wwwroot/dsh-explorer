@@ -4,6 +4,10 @@
 [![npm version](https://img.shields.io/npm/v/dsh-explorer.svg)](https://www.npmjs.com/package/dsh-explorer)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+<p align="center">
+  <a href="./README.md"><b>English</b></a> · <a href="./README_zh.md">简体中文</a>
+</p>
+
 Native workspace file explorer plugin engineered specifically for DeepSeek Harness (DSH). Bridges local workspace navigation and AI-assisted conversation workflows with seamless chat referencing, fluid animations, and editor tab integration.
 
 <p align="center">
