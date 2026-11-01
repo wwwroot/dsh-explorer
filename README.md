@@ -1,5 +1,9 @@
 # dsh-explorer
 
+[![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/plugins/wwwroot/dsh-explorer)
+[![npm version](https://img.shields.io/npm/v/dsh-explorer.svg)](https://www.npmjs.com/package/dsh-explorer)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Native workspace file explorer plugin engineered specifically for DeepSeek Harness (DSH). Bridges local workspace navigation and AI-assisted conversation workflows with seamless chat referencing, fluid animations, and editor tab integration.
 
 <p align="center">
