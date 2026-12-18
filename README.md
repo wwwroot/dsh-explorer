@@ -57,11 +57,20 @@ Native workspace file explorer plugin engineered specifically for DeepSeek Harne
 ### 8. Complete File Management
 * **Inline Operations**: Hover actions for Mention (@), Copy Relative Path, Rename (F2), and Delete.
 * **Keyboard Navigation**: Full keyboard navigation support (Up / Down arrows, Left / Right collapse / expand, Enter to mention or expand, F2 to rename).
-* **Live File System Watcher**: Instantaneous tree updates via WebSocket server when files are created, modified, or deleted externally.
+
+* **Right-Click Actions**: A context menu on any file or folder for Open in New Tab, Insert Mention, Insert Code Snippet, Reveal in File Explorer, plus create / rename / delete.
+* **Reveal in File Explorer**: Opens the OS file manager with the selected item already highlighted (Windows Explorer `/select`, macOS Finder `-R`, Linux `xdg-open`).
+* **Live File System Watcher**: Server-sent events push real-tree updates when files are created, modified, or deleted externally (WebSocket fallback), coalesced per burst so an idle workspace never repaints.
+* **Flicker-Free Refresh**: Listings are merged by value, so an unchanged directory keeps its identity and the tree is not re-rendered for nothing.
+
+### 9. Localization
+* **English & 简体中文**: Every label, badge, dialog and hint follows the DeepSeek Harness app language and switches live through the client locale service.
 
 ---
 
 ## Installation
+
+Requires DeepSeek Harness `0.3.0-rc.4` or a later `0.3.x` release.
 
 ### Via DSH Plugin CLI (NPM)
 ```sh

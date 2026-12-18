@@ -2,6 +2,13 @@ import React, { Component, type ReactNode, type ErrorInfo, memo } from 'react'
 import { ExplorerView } from './ExplorerView.tsx'
 import { attachGlobalConversationDropListener } from './utils/drag-drop.ts'
 import { setupCaretTracker } from './utils/conversation-draft.ts'
+import {
+  ExplorerLocaleProvider,
+  createTranslator,
+  registerExplorerLocale,
+  useT,
+  useTranslator,
+} from './i18n.tsx'
 
 export const inject = [
   'slots',
@@ -11,6 +18,9 @@ export const inject = [
 
 interface ErrorBoundaryProps {
   children: ReactNode
+  title: string
+  unknownMessage: string
+  reloadLabel: string
 }
 
 interface ErrorBoundaryState {
@@ -18,7 +28,7 @@ interface ErrorBoundaryState {
   error: Error | null
 }
 
-class ExplorerErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+class ErrorBoundaryImpl extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { hasError: false, error: null }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
@@ -46,7 +56,7 @@ class ExplorerErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryS
           }}
         >
           <div style={{ fontWeight: 600, color: 'var(--dsw-alias-danger, #f85149)' }}>
-            Explorer encountered an error
+            {this.props.title}
           </div>
           <div
             style={{
@@ -58,7 +68,7 @@ class ExplorerErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryS
               borderRadius: '4px',
             }}
           >
-            {this.state.error?.message || 'Unknown render exception'}
+            {this.state.error?.message || this.props.unknownMessage}
           </div>
           <button
             type="button"
@@ -74,7 +84,7 @@ class ExplorerErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryS
               fontSize: '12px',
             }}
           >
-            Reload Explorer
+            {this.props.reloadLabel}
           </button>
         </div>
       )
@@ -83,35 +93,52 @@ class ExplorerErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryS
   }
 }
 
+const ExplorerErrorBoundary = memo(function ExplorerErrorBoundary({ children }: { children: ReactNode }) {
+  const t = useT()
+  return (
+    <ErrorBoundaryImpl
+      title={t('error.title')}
+      unknownMessage={t('error.unknown')}
+      reloadLabel={t('error.reload')}
+    >
+      {children}
+    </ErrorBoundaryImpl>
+  )
+})
+
 const ExplorerTabIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
     <path d="M14 4.5V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h6.5L14 4.5zm-1 0H9.5a.5.5 0 0 1-.5-.5V2H3v12h10V4.5z"/>
   </svg>
 )
 
-const ExplorerTabTitle = memo(function ExplorerTabTitle() {
+const ExplorerTabTitle = memo(function ExplorerTabTitle(props: { ctx?: any }) {
+  const t = useTranslator(props.ctx)
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
       <ExplorerTabIcon />
-      <span>Explorer</span>
+      <span>{t('tab.title')}</span>
     </span>
   )
 })
 
 const ExplorerPaneBody = memo(function ExplorerPaneBody(props: { ctx?: any; sessionId?: string }) {
   return (
-    <ExplorerErrorBoundary>
-      <ExplorerView ctx={props.ctx} sessionId={props.sessionId} />
-    </ExplorerErrorBoundary>
+    <ExplorerLocaleProvider ctx={props.ctx}>
+      <ExplorerErrorBoundary>
+        <ExplorerView ctx={props.ctx} sessionId={props.sessionId} />
+      </ExplorerErrorBoundary>
+    </ExplorerLocaleProvider>
   )
 })
 
 const ExplorerHeaderButton = ({ ctx, sessionId }: { ctx: any; sessionId?: string }) => {
+  const t = useTranslator(ctx)
   return (
     <button
       type="button"
-      title="Explorer (File Tree)"
-      aria-label="Explorer"
+      title={t('header.toggle')}
+      aria-label={t('tab.title')}
       onClick={() => {
         try {
           const sr = ctx.get ? ctx.get('sidebarRight') : ctx.sidebarRight
@@ -151,6 +178,17 @@ const ExplorerHeaderButton = ({ ctx, sessionId }: { ctx: any; sessionId?: string
 }
 
 export function apply(ctx: any): void {
+  // 0. Follow the app language: register the plugin dictionaries with the
+  //    harness locale service so `bind()` resolves our keys per locale.
+  ctx.effect(() => {
+    try {
+      return registerExplorerLocale(ctx)
+    } catch (err) {
+      console.warn('[dsh-explorer] failed to register locale:', err)
+      return () => {}
+    }
+  }, 'dsh-explorer: locale')
+
   // 1. Live composer caret tracker (for precise insertion point)
   ctx.effect(() => {
     try {
@@ -195,13 +233,13 @@ export function apply(ctx: any): void {
       kind: 'explorer',
       keepMounted: true,
       priority: 'extension',
-      title: () => 'Explorer',
+      title: () => createTranslator(ctx)('tab.title'),
       guide: [
         {
           id: 'dsh-explorer',
           order: 5,
-          title: () => 'Explorer',
-          description: () => 'VS Code style file explorer with drag & drop to chat',
+          title: () => createTranslator(ctx)('tab.title'),
+          description: () => createTranslator(ctx)('tab.description'),
           icon: ExplorerTabIcon,
         },
       ],
@@ -223,7 +261,7 @@ export function apply(ctx: any): void {
         {
           name: 'sidebar.right.pane.tab.title',
           key: 'dsh-explorer',
-          inject: (sessionId: string) => ({ sessionId }),
+          inject: (sessionId: string) => ({ ctx, sessionId }),
         },
         ExplorerTabTitle
       )

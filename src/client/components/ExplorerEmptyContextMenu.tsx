@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import css from '../explorer.module.css'
+import { useT } from '../i18n.tsx'
 
 interface ExplorerEmptyContextMenuProps {
   x: number
@@ -27,6 +28,7 @@ export const ExplorerEmptyContextMenu: React.FC<ExplorerEmptyContextMenuProps> =
   onOpenOptions,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null)
+  const t = useT()
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -47,8 +49,8 @@ export const ExplorerEmptyContextMenu: React.FC<ExplorerEmptyContextMenuProps> =
     }
   }, [onClose])
 
-  const top = Math.min(y, window.innerHeight - 250)
-  const left = Math.min(x, window.innerWidth - 200)
+  const top = Math.min(y, Math.max(8, window.innerHeight - 300))
+  const left = Math.min(x, Math.max(8, window.innerWidth - 220))
 
   return (
     <div ref={menuRef} className={css.contextMenu} style={{ top, left }}>
@@ -59,7 +61,7 @@ export const ExplorerEmptyContextMenu: React.FC<ExplorerEmptyContextMenuProps> =
           onClose()
         }}
       >
-        <span>New File...</span>
+        <span>{t('menu.newFile')}</span>
       </div>
       <div
         className={css.menuItem}
@@ -68,7 +70,7 @@ export const ExplorerEmptyContextMenu: React.FC<ExplorerEmptyContextMenuProps> =
           onClose()
         }}
       >
-        <span>New Folder...</span>
+        <span>{t('menu.newFolder')}</span>
       </div>
       <div className={css.menuDivider} />
       <div
@@ -78,7 +80,7 @@ export const ExplorerEmptyContextMenu: React.FC<ExplorerEmptyContextMenuProps> =
           onClose()
         }}
       >
-        <span>Search Files...</span>
+        <span>{t('menu.search')}</span>
         <span className={css.menuShortcut}>Ctrl+F</span>
       </div>
       <div className={css.menuDivider} />
@@ -89,7 +91,7 @@ export const ExplorerEmptyContextMenu: React.FC<ExplorerEmptyContextMenuProps> =
           onClose()
         }}
       >
-        <span>Expand All</span>
+        <span>{t('menu.expandAll')}</span>
       </div>
       <div
         className={css.menuItem}
@@ -98,7 +100,7 @@ export const ExplorerEmptyContextMenu: React.FC<ExplorerEmptyContextMenuProps> =
           onClose()
         }}
       >
-        <span>Collapse All</span>
+        <span>{t('menu.collapseAll')}</span>
       </div>
       <div className={css.menuDivider} />
       <div
@@ -108,7 +110,7 @@ export const ExplorerEmptyContextMenu: React.FC<ExplorerEmptyContextMenuProps> =
           onClose()
         }}
       >
-        <span>Refresh</span>
+        <span>{t('menu.refresh')}</span>
       </div>
       <div className={css.menuDivider} />
       <div
@@ -118,7 +120,7 @@ export const ExplorerEmptyContextMenu: React.FC<ExplorerEmptyContextMenuProps> =
           onClose()
         }}
       >
-        <span>Display Preferences...</span>
+        <span>{t('menu.options')}</span>
       </div>
     </div>
   )

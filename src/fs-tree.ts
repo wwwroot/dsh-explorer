@@ -38,8 +38,34 @@ export function compareEntries(a: FsEntry, b: FsEntry): number {
 const directoryCache = new Map<string, { at: number; listing: FsListing }>()
 const DIRECTORY_CACHE_TTL_MS = 300
 
-export function invalidateDirectoryCache(_dir?: string): void {
-  directoryCache.clear()
+function comparableDir(dirPath: string): string {
+  return dirPath.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+}
+
+/**
+ * Drop cached listings.
+ *
+ * With a directory argument only that directory and its descendants are
+ * dropped, which keeps a single file write from flushing the whole tree cache
+ * (and re-rendering every expanded folder).
+ */
+export function invalidateDirectoryCache(dir?: string): void {
+  if (!dir) {
+    directoryCache.clear()
+    return
+  }
+  const target = comparableDir(dir)
+  if (!target) {
+    directoryCache.clear()
+    return
+  }
+  for (const key of Array.from(directoryCache.keys())) {
+    const separator = key.indexOf('\0')
+    const cachedDir = comparableDir(separator === -1 ? key : key.slice(0, separator))
+    if (cachedDir === target || cachedDir.startsWith(`${target}/`)) {
+      directoryCache.delete(key)
+    }
+  }
 }
 
 export async function listDirectory(dirPath: string, maxEntries = 2000): Promise<FsListing> {

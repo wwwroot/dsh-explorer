@@ -4,6 +4,7 @@ import type { FsEntry } from '../utils/api.ts'
 import type { SingleClickAction } from '../utils/options.ts'
 import { renderFileIcon } from '../utils/vscode-theme.tsx'
 import { setupDragStart, setupDragEnd, type DragExplorerItem } from '../utils/drag-drop.ts'
+import { useT } from '../i18n.tsx'
 
 interface ExplorerRowProps {
   entry: FsEntry
@@ -60,6 +61,7 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
   onRenameSubmit,
   onDelete,
 }) => {
+  const t = useT()
   const [renameVal, setRenameVal] = useState(entry.name)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -217,7 +219,7 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
         <div className={css.hoverActions} onClick={(e) => e.stopPropagation()}>
           <button
             className={css.actionBtn}
-            title="Mention in Chat (@)"
+            title={t('row.mention')}
             onClick={(e) => {
               e.stopPropagation()
               onInsertReference()
@@ -229,7 +231,7 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
           </button>
           <button
             className={css.actionBtn}
-            title="Copy Relative Path"
+            title={t('row.copyRelative')}
             onClick={(e) => {
               e.stopPropagation()
               onCopyRelativePath()
@@ -241,7 +243,7 @@ export const ExplorerRow: React.FC<ExplorerRowProps> = ({
           </button>
           <button
             className={css.actionBtn}
-            title="Rename (F2)"
+            title={t('row.rename')}
             onClick={(e) => {
               e.stopPropagation()
               onStartRename?.()

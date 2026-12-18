@@ -249,3 +249,14 @@ export async function apiDelete(path: string): Promise<void> {
   if (!json.ok) throw new Error(json.message || 'Failed to delete')
 }
 
+/** Ask the host to open the OS file manager with `path` selected. */
+export async function apiReveal(path: string): Promise<void> {
+  const res = await fetch('/dsh-explorer/api/reveal', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path }),
+  })
+  const json = await res.json().catch(() => ({ ok: false }))
+  if (!json.ok) throw new Error(json.message || 'Failed to reveal path')
+}
+

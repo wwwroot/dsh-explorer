@@ -9,6 +9,7 @@ import {
   apiCreateDirectory,
   apiRename,
   apiDelete,
+  apiReveal,
   fetchFileContent,
   type FsEntry,
   type FsListing,
@@ -36,6 +37,7 @@ import {
   baseName,
 } from './utils/conversation-draft.ts'
 import { openFileInTab, safeService } from './utils/open-tab.ts'
+import { useT } from './i18n.tsx'
 
 export { openFileInTab }
 
@@ -43,6 +45,39 @@ interface ExplorerViewProps {
   ctx: any
   sessionId?: string
   initialCwd?: string
+}
+
+/**
+ * Value comparison for two directory listings. Identical listings keep their
+ * previous object identity, which is what stops a watcher refresh from
+ * re-rendering (and visibly flickering) the whole tree when nothing changed.
+ */
+function listingsEqual(a: FsListing | undefined, b: FsListing | undefined): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  if (a.path !== b.path || a.truncated !== b.truncated) return false
+  const left = a.entries ?? []
+  const right = b.entries ?? []
+  if (left.length !== right.length) return false
+  for (let i = 0; i < left.length; i++) {
+    const x = left[i]!
+    const y = right[i]!
+    if (
+      x.name !== y.name ||
+      x.path !== y.path ||
+      x.isDir !== y.isDir ||
+      x.hidden !== y.hidden ||
+      x.isSymlink !== y.isSymlink ||
+      x.broken !== y.broken ||
+      x.compact !== y.compact ||
+      x.compactName !== y.compactName ||
+      x.compactPath !== y.compactPath ||
+      (x.compactChain?.length ?? 0) !== (y.compactChain?.length ?? 0)
+    ) {
+      return false
+    }
+  }
+  return true
 }
 
 export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, initialCwd }) => {
@@ -81,6 +116,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, init
 
   const treeBodyRef = useRef<HTMLDivElement>(null)
   const createInputRef = useRef<HTMLInputElement>(null)
+  const t = useT()
 
   const handleUpdateOptions = useCallback((patch: Partial<ExplorerOptions>) => {
     setOptions((prev) => {
@@ -137,7 +173,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, init
         })
         .catch((err) => {
           if (!isMounted) return
-          setErrorMessage(err?.message || 'Failed to connect to file service')
+          setErrorMessage(err?.message || t('view.failedConnect'))
         })
       return () => {
         isMounted = false
@@ -161,77 +197,132 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, init
           }
         })
       } catch (err: any) {
-        setErrorMessage(err?.message || 'Failed to load directory')
+        setErrorMessage(err?.message || t('view.failedLoad'))
       }
     },
     [sessionId]
   )
 
-  const reloadGit = useCallback(
-    async (dir?: string) => {
-      const target = dir || rootPath
-      if (!target && !sessionId) return
-      try {
-        const res = await fetchGitStatus(target, sessionId)
-        setGitData(res)
-      } catch {
-        setGitData({ isRepo: false, entries: [] })
+  const optionsRef = useRef(options)
+  useEffect(() => {
+    optionsRef.current = options
+  }, [options])
+
+  const rootPathRef = useRef(rootPath)
+  useEffect(() => {
+    rootPathRef.current = rootPath
+  }, [rootPath])
+
+  const sessionIdRef = useRef(sessionId)
+  useEffect(() => {
+    sessionIdRef.current = sessionId
+  }, [sessionId])
+
+  const expandedRef = useRef(expanded)
+  useEffect(() => {
+    expandedRef.current = expanded
+  }, [expanded])
+
+  /** Last git payload we rendered, used to skip no-op state updates. */
+  const gitSignatureRef = useRef('')
+
+  const reloadGit = useCallback(async (dir?: string) => {
+    const target = dir || rootPathRef.current
+    const activeSessionId = sessionIdRef.current
+    if (!target && !activeSessionId) return
+    try {
+      const res = await fetchGitStatus(target, activeSessionId)
+      const signature = JSON.stringify([res.isRepo, res.branch ?? '', res.entries])
+      if (signature === gitSignatureRef.current) return
+      gitSignatureRef.current = signature
+      setGitData(res)
+    } catch {
+      setGitData((prev) =>
+        prev.isRepo === false && prev.entries.length === 0 ? prev : { isRepo: false, entries: [] }
+      )
+    }
+  }, [])
+
+  /**
+   * Merge fetched listings into state by value, not by reference: a directory
+   * whose entries did not change keeps its previous object, so React can skip
+   * the subtree instead of repainting it.
+   */
+  const mergeListings = useCallback(
+    (prev: Record<string, FsListing>, incoming: Record<string, FsListing>): Record<string, FsListing> | null => {
+      let changed = false
+      const next: Record<string, FsListing> = { ...prev }
+      for (const [dir, listing] of Object.entries(incoming)) {
+        if (!listing || !Array.isArray(listing.entries)) continue
+        const aliases = Array.from(
+          new Set([
+            dir,
+            dir.replace(/\\/g, '/'),
+            dir.replace(/\//g, '\\'),
+            dir.replace(/\\/g, '/').toLowerCase(),
+          ])
+        )
+        let existing: FsListing | undefined
+        for (const alias of aliases) {
+          const candidate = prev[alias]
+          if (candidate) {
+            existing = candidate
+            break
+          }
+        }
+        if (existing && listingsEqual(existing, listing)) continue
+        changed = true
+        for (const alias of aliases) {
+          next[alias] = listing
+        }
       }
+      return changed ? next : null
     },
-    [rootPath, sessionId]
+    []
   )
 
+  const refreshingRef = useRef(false)
+  const refreshQueuedRef = useRef(false)
+
+  /**
+   * Refresh every loaded directory (root + expanded folders).
+   *
+   * Stable identity (refs only) so the live-sync effect never reconnects, and
+   * state is only replaced when the content actually differs. Failures are
+   * silent: a transient backend hiccup must not repaint an error banner or
+   * collapse folders.
+   */
   const refreshAll = useCallback(async () => {
-    if (!rootPath) return
-    reloadGit(rootPath)
-    try {
-      const currentExpanded = Array.from(expanded)
-      const dirsToFetch = Array.from(new Set([rootPath, ...currentExpanded]))
-      const batchResult = await fetchBatchTree(dirsToFetch)
-
-      const mergedBatch: Record<string, FsListing> = {}
-      for (const [k, v] of Object.entries(batchResult)) {
-        mergedBatch[k] = v
-        mergedBatch[k.replace(/\\/g, '/')] = v
-      }
-
-      const normRoot = rootPath.replace(/\\/g, '/').toLowerCase()
-
-      setLevels((prev) => {
-        const next: Record<string, FsListing> = { ...prev, ...mergedBatch }
-        for (const key of Object.keys(prev)) {
-          const normKey = key.replace(/\\/g, '/').toLowerCase()
-          if (normKey === normRoot) continue
-          if (!mergedBatch[key] && !mergedBatch[key.replace(/\\/g, '/')] && !mergedBatch[key.replace(/\//g, '\\')]) {
-            delete next[key]
-          }
-        }
-        return next
-      })
-
-      setExpanded((prev) => {
-        let changed = false
-        const next = new Set(prev)
-        for (const expPath of prev) {
-          const normExp = expPath.replace(/\\/g, '/').toLowerCase()
-          if (normExp === normRoot) continue
-          if (!mergedBatch[expPath] && !mergedBatch[expPath.replace(/\\/g, '/')] && !mergedBatch[expPath.replace(/\//g, '\\')]) {
-            next.delete(expPath)
-            changed = true
-          }
-        }
-        return changed ? next : prev
-      })
-    } catch (err) {
-      console.warn('[dsh-explorer] refreshAll failed:', err)
+    const root = rootPathRef.current
+    if (!root) return
+    if (refreshingRef.current) {
+      refreshQueuedRef.current = true
+      return
     }
-  }, [rootPath, expanded, reloadGit])
+    refreshingRef.current = true
+    try {
+      do {
+        refreshQueuedRef.current = false
+        const dirs = Array.from(new Set([root, ...Array.from(expandedRef.current)]))
+        const wantGit = optionsRef.current.showGitBadges
+        const [batchResult] = await Promise.all([
+          fetchBatchTree(dirs).catch(() => null),
+          wantGit ? reloadGit(root) : Promise.resolve(),
+        ])
+        if (batchResult) {
+          setLevels((prev) => mergeListings(prev, batchResult) ?? prev)
+        }
+      } while (refreshQueuedRef.current)
+    } finally {
+      refreshingRef.current = false
+    }
+  }, [mergeListings, reloadGit])
 
   useEffect(() => {
     if (!rootPath) return
-    refreshAll()
-    setExpanded((prev) => new Set(prev).add(rootPath))
-  }, [rootPath])
+    void refreshAll()
+    setExpanded((prev) => (prev.has(rootPath) ? prev : new Set(prev).add(rootPath)))
+  }, [rootPath, refreshAll])
 
   useLiveSync({
     rootPath,
@@ -239,22 +330,22 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, init
   })
 
   const toggleExpand = useCallback(
-    async (path: string) => {
+    (path: string) => {
       setExpanded((prev) => {
         const next = new Set(prev)
-        if (next.has(path)) {
-          next.delete(path)
-        } else {
-          next.add(path)
-          const norm = path.replace(/\\/g, '/')
-          if (!levels[path] && !levels[norm]) {
-            reloadDirectory(path)
-          }
-        }
+        if (next.has(path)) next.delete(path)
+        else next.add(path)
         return next
       })
+      // Fetch outside the state updater: side effects inside it can run twice
+      // and would refetch the directory on every render.
+      const norm = path.replace(/\\/g, '/')
+      const currentLevels = levelsRef.current
+      if (!currentLevels[path] && !currentLevels[norm]) {
+        void reloadDirectory(path)
+      }
     },
-    [levels, reloadDirectory]
+    [reloadDirectory]
   )
 
   const getRelativePath = useCallback(
@@ -713,6 +804,17 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, init
     }
   }
 
+  const handleReveal = useCallback(
+    async (targetPath: string) => {
+      try {
+        await apiReveal(targetPath)
+      } catch (err: any) {
+        setErrorMessage(err?.message || t('view.revealFailed'))
+      }
+    },
+    [t]
+  )
+
   const handleOpenFile = useCallback(
     (filePath: string, relPath: string) => {
       openFileInTab(ctx, sessionId ?? '', filePath, relPath)
@@ -733,7 +835,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, init
       style={containerStyles}
     >
       <ExplorerHeader
-        title={rootPath || 'EXPLORER'}
+        title={rootPath || t('header.rootFallback')}
         searchOpen={searchOpen}
         optionsOpen={optionsOpen}
         onToggleSearch={() => {
@@ -813,7 +915,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, init
               autoFocus
               type="text"
               className={css.inlineInput}
-              placeholder={creating.isDir ? 'Folder name...' : 'File name...'}
+              placeholder={creating.isDir ? t('input.folderName') : t('input.fileName')}
               value={creatingName}
               onChange={(e) => setCreatingName(e.target.value)}
               onKeyDown={(e) => {
@@ -886,14 +988,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, init
         {visibleFlatRows.length === 0 && !creating && (
           <div className={css.emptyState}>
             {loading || searchLoading
-              ? 'Searching workspace files...'
+              ? t('view.searching')
               : errorMessage
-              ? `Error: ${errorMessage}`
+              ? t('view.error', { message: errorMessage })
               : filterText
-              ? `No files matching "${filterText}"`
+              ? t('view.noMatches', { query: filterText })
               : !options.showHiddenFiles
-              ? 'Only hidden files present (enable in options)'
-              : 'Empty directory'}
+              ? t('view.hiddenOnly')
+              : t('view.empty')}
           </div>
         )}
       </div>
@@ -919,12 +1021,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ ctx, sessionId, init
               console.error('[dsh-explorer] Failed to read file:', err)
             }
           }}
-          onCopyPath={() => {
-            navigator.clipboard.writeText(contextMenu.entry.path)
-          }}
-          onCopyRelativePath={() => {
-            navigator.clipboard.writeText(contextMenu.relativePath)
-          }}
+          onReveal={() => handleReveal(contextMenu.entry.path)}
           onNewFile={() => {
             setCreating({ parentDir: contextMenu.entry.path, isDir: false })
             setCreatingName('')

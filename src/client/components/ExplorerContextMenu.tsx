@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import css from '../explorer.module.css'
 import type { FsEntry } from '../utils/api.ts'
+import { useT } from '../i18n.tsx'
 
 interface ContextMenuProps {
   x: number
@@ -11,8 +12,7 @@ interface ContextMenuProps {
   onOpenFile?: () => void
   onInsertReference: () => void
   onInsertSnippet: () => void
-  onCopyPath: () => void
-  onCopyRelativePath: () => void
+  onReveal: () => void
   onNewFile: () => void
   onNewFolder: () => void
   onRename: () => void
@@ -28,14 +28,14 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
   onOpenFile,
   onInsertReference,
   onInsertSnippet,
-  onCopyPath,
-  onCopyRelativePath,
+  onReveal,
   onNewFile,
   onNewFolder,
   onRename,
   onDelete,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null)
+  const t = useT()
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -43,15 +43,22 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
         onClose()
       }
     }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
     window.addEventListener('mousedown', handleOutsideClick)
-    return () => window.removeEventListener('mousedown', handleOutsideClick)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('mousedown', handleOutsideClick)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
   }, [onClose])
 
-  const top = Math.min(y, window.innerHeight - 260)
-  const left = Math.min(x, window.innerWidth - 200)
+  const top = Math.min(y, Math.max(8, window.innerHeight - 320))
+  const left = Math.min(x, Math.max(8, window.innerWidth - 220))
 
   return (
-    <div ref={menuRef} className={css.contextMenu} style={{ top, left }}>
+    <div ref={menuRef} className={css.contextMenu} style={{ top, left }} title={relativePath}>
       {!entry.isDir && onOpenFile && (
         <>
           <div
@@ -61,8 +68,8 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
               onClose()
             }}
           >
-            <span>Open in New Tab</span>
-            <span className={css.menuShortcut}>Double-Click</span>
+            <span>{t('menu.openTab')}</span>
+            <span className={css.menuShortcut}>{t('menu.openTabHint')}</span>
           </div>
           <div className={css.menuDivider} />
         </>
@@ -74,7 +81,7 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
           onClose()
         }}
       >
-        <span>Insert Mention to Chat</span>
+        <span>{t('menu.insertMention')}</span>
         <span className={css.menuShortcut}>@</span>
       </div>
       {!entry.isDir && (
@@ -85,10 +92,20 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
             onClose()
           }}
         >
-          <span>Insert Code to Chat</span>
-          <span className={css.menuShortcut}>Alt+Drop</span>
+          <span>{t('menu.insertCode')}</span>
+          <span className={css.menuShortcut}>{t('menu.insertCodeHint')}</span>
         </div>
       )}
+      <div className={css.menuDivider} />
+      <div
+        className={css.menuItem}
+        onClick={() => {
+          onReveal()
+          onClose()
+        }}
+      >
+        <span>{t('menu.reveal')}</span>
+      </div>
       <div className={css.menuDivider} />
       {entry.isDir && (
         <>
@@ -99,7 +116,7 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
               onClose()
             }}
           >
-            <span>New File...</span>
+            <span>{t('menu.newFile')}</span>
           </div>
           <div
             className={css.menuItem}
@@ -108,7 +125,7 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
               onClose()
             }}
           >
-            <span>New Folder...</span>
+            <span>{t('menu.newFolder')}</span>
           </div>
           <div className={css.menuDivider} />
         </>
@@ -116,30 +133,11 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
       <div
         className={css.menuItem}
         onClick={() => {
-          onCopyRelativePath()
-          onClose()
-        }}
-      >
-        <span>Copy Relative Path</span>
-      </div>
-      <div
-        className={css.menuItem}
-        onClick={() => {
-          onCopyPath()
-          onClose()
-        }}
-      >
-        <span>Copy Path</span>
-      </div>
-      <div className={css.menuDivider} />
-      <div
-        className={css.menuItem}
-        onClick={() => {
           onRename()
           onClose()
         }}
       >
-        <span>Rename...</span>
+        <span>{t('menu.rename')}</span>
         <span className={css.menuShortcut}>F2</span>
       </div>
       <div
@@ -149,7 +147,7 @@ export const ExplorerContextMenu: React.FC<ContextMenuProps> = ({
           onClose()
         }}
       >
-        <span style={{ color: '#f44336' }}>Delete</span>
+        <span style={{ color: '#f44336' }}>{t('menu.delete')}</span>
         <span className={css.menuShortcut}>Del</span>
       </div>
     </div>

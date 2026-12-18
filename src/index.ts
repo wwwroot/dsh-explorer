@@ -7,6 +7,7 @@ import { searchDirectory } from './fs-search.ts'
 import { createDirectory, createNewFile, readFileText, removeEntry, renameEntry, writeUpload } from './fs-operations.ts'
 import { getGitStatus } from './git-status.ts'
 import { resolveTarget } from './path-security.ts'
+import { revealEntry } from './reveal.ts'
 import { resolveSessionCwd } from './session-path.ts'
 import { readJsonBody, writeError, writeOk, writeJson, ExplorerError } from './wire.ts'
 
@@ -148,6 +149,16 @@ export function apply(ctx: Context, config?: ExplorerConfig): void {
           if (pathname === '/dsh-explorer/api/delete' && req.method === 'POST') {
             const body = await readJsonBody<{ path: string }>(req)
             await removeEntry(body.path)
+            writeOk(res)
+            return true
+          }
+
+          if (pathname === '/dsh-explorer/api/reveal' && req.method === 'POST') {
+            const body = await readJsonBody<{ path?: string }>(req)
+            if (typeof body?.path !== 'string' || !body.path.trim()) {
+              throw new ExplorerError('bad-request', 'path must be a non-empty string', 400)
+            }
+            await revealEntry(body.path)
             writeOk(res)
             return true
           }

@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react'
 import css from '../explorer.module.css'
+import { useT } from '../i18n.tsx'
 
 interface ExplorerSearchProps {
   value: string
@@ -17,6 +18,7 @@ export const ExplorerSearch: React.FC<ExplorerSearchProps> = ({
   onClose,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null)
+  const t = useT()
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -34,19 +36,19 @@ export const ExplorerSearch: React.FC<ExplorerSearchProps> = ({
         ref={inputRef}
         type="text"
         className={css.searchInput}
-        placeholder="Search files and folders by name..."
+        placeholder={t('search.placeholder')}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}
       />
-      {loading && <div className={css.searchSpinner} title="Searching workspace..." />}
+      {loading && <div className={css.searchSpinner} title={t('search.searching')} />}
       {!loading && matchCount !== null && value.trim() !== '' && (
-        <span className={css.matchCountBadge} title={`${matchCount} matches found`}>
+        <span className={css.matchCountBadge} title={t('search.matches', { count: matchCount })}>
           {matchCount}
         </span>
       )}
       {value && (
-        <button className={css.clearSearchBtn} title="Clear search (Esc)" onClick={() => onChange('')}>
+        <button className={css.clearSearchBtn} title={t('search.clear')} onClick={() => onChange('')}>
           ✕
         </button>
       )}

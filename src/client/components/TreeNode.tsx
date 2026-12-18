@@ -3,6 +3,7 @@ import css from '../explorer.module.css'
 import type { FsEntry, FsListing } from '../utils/api.ts'
 import type { ExplorerOptions } from '../utils/options.ts'
 import { ExplorerRow } from './ExplorerRow.tsx'
+import { useT } from '../i18n.tsx'
 
 export interface TreeNodeProps {
   entry: FsEntry
@@ -20,7 +21,7 @@ export interface TreeNodeProps {
   ancestorPaths?: Set<string> | null
   creating: { parentDir: string; isDir: boolean } | null
   creatingName: string
-  createInputRef: React.RefObject<HTMLInputElement>
+  createInputRef: React.RefObject<HTMLInputElement | null>
   options: ExplorerOptions
   indentStep: number
   iconSize: number
@@ -76,6 +77,7 @@ export const TreeNode: React.FC<TreeNodeProps> = React.memo(({
   onCreatingBlur,
   getRelativePath,
 }) => {
+  const t = useT()
   const relPath = getRelativePath(entry?.path ?? '')
   const normPathLower = (entry?.path ?? '').replace(/\\/g, '/').toLowerCase()
   const listing =
@@ -316,7 +318,7 @@ export const TreeNode: React.FC<TreeNodeProps> = React.memo(({
                 autoFocus
                 type="text"
                 className={css.inlineInput}
-                placeholder={creating.isDir ? 'Folder name...' : 'File name...'}
+                placeholder={creating.isDir ? t('input.folderName') : t('input.fileName')}
                 value={creatingName}
                 onChange={(e) => onCreatingNameChange(e.target.value)}
                 onKeyDown={onCreatingKeyDown}
@@ -374,7 +376,7 @@ export const TreeNode: React.FC<TreeNodeProps> = React.memo(({
                 fontSize: '12px',
               }}
             >
-              Empty folder
+              {t('view.emptyFolder')}
             </div>
           ) : null}
         </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import css from '../explorer.module.css'
 import type { ExplorerOptions, ExplorerDensity, SingleClickAction } from '../utils/options.ts'
+import { useT } from '../i18n.tsx'
 
 interface ExplorerOptionsModalProps {
   options: ExplorerOptions
@@ -16,6 +17,7 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
   onClose,
 }) => {
   const popoverRef = useRef<HTMLDivElement>(null)
+  const t = useT()
 
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {
@@ -59,15 +61,15 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
           <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" style={{ marginRight: '6px' }}>
             <path d="M9.405 1.05c-.413-1.4-2.397-1.4-2.81 0l-.1.34a1.464 1.464 0 0 1-2.105.872l-.31-.17c-1.283-.698-2.686.705-1.987 1.987l.169.311c.446.82.023 1.841-.872 2.105l-.34.1c-1.4.413-1.4 2.397 0 2.81l.34.1a1.464 1.464 0 0 1 .872 2.105l-.17.31c-.698 1.283.705 2.686 1.987 1.987l.311-.169a1.464 1.464 0 0 1 2.105.872l.1.34c.413 1.4 2.397 1.4 2.81 0l.1-.34a1.464 1.464 0 0 1 2.105-.872l.31.17c1.283.698 2.686-.705 1.987-1.987l-.169-.311a1.464 1.464 0 0 1 .872-2.105l.34-.1c1.4-.413 1.4-2.397 0-2.81l-.34-.1a1.464 1.464 0 0 1-.872-2.105l.17-.31c.698-1.283-.705-2.686-1.987-1.987l-.311.169a1.464 1.464 0 0 1-2.105-.872l-.1-.34zM8 10.93a2.929 2.929 0 1 1 0-5.86 2.929 2.929 0 0 1 0 5.858z" />
           </svg>
-          EXPLORER OPTIONS
+          {t('options.title')}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <button className={css.optionsIconBtn} title="Reset to defaults" onClick={onReset}>
+          <button className={css.optionsIconBtn} title={t('options.reset')} onClick={onReset}>
             <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
               <path d="M13.65 2.35A7.958 7.958 0 0 0 8 0a8 8 0 1 0 8 8h-2a6 6 0 1 1-1.76-4.24l-2.24 2.24H16V0l-2.35 2.35z" />
             </svg>
           </button>
-          <button className={css.optionsIconBtn} title="Close" onClick={onClose}>
+          <button className={css.optionsIconBtn} title={t('options.close')} onClick={onClose}>
             <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
               <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z" />
             </svg>
@@ -77,35 +79,35 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
 
       <div className={css.optionsBody}>
         <div className={css.optionsSection}>
-          <div className={css.optionsSectionTitle}>Scale & Density</div>
+          <div className={css.optionsSectionTitle}>{t('options.scaleDensity')}</div>
           <div className={css.segmentGroup}>
             <button
               type="button"
               className={`${css.segmentBtn} ${options.density === 'compact' ? css.segmentBtnActive : ''}`}
               onClick={() => handleDensityChange('compact')}
             >
-              Compact
+              {t('options.density.compact')}
             </button>
             <button
               type="button"
               className={`${css.segmentBtn} ${options.density === 'normal' ? css.segmentBtnActive : ''}`}
               onClick={() => handleDensityChange('normal')}
             >
-              Normal
+              {t('options.density.normal')}
             </button>
             <button
               type="button"
               className={`${css.segmentBtn} ${options.density === 'relaxed' ? css.segmentBtnActive : ''}`}
               onClick={() => handleDensityChange('relaxed')}
             >
-              Relaxed
+              {t('options.density.relaxed')}
             </button>
           </div>
 
           <div className={css.optionsRow} style={{ marginTop: '6px' }}>
             <div className={css.optionsLabelWrap}>
-              <span className={css.optionsLabel}>Zoom Scale</span>
-              <span className={css.optionsSubLabel}>Resize tree text and icons</span>
+              <span className={css.optionsLabel}>{t('options.zoom')}</span>
+              <span className={css.optionsSubLabel}>{t('options.zoomHint')}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span className={css.optionsBadge}>{Math.round(options.scale * 100)}%</span>
@@ -113,7 +115,7 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
                 <button
                   type="button"
                   className={css.optionsMiniBtn}
-                  title="Reset scale to 100%"
+                  title={t('options.zoomReset')}
                   onClick={() => onChange({ scale: 1.0 })}
                 >
                   1x
@@ -133,11 +135,11 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
         </div>
 
         <div className={css.optionsSection}>
-          <div className={css.optionsSectionTitle}>Motion & Transitions</div>
+          <div className={css.optionsSectionTitle}>{t('options.motion')}</div>
           <div className={css.optionsRow}>
             <div className={css.optionsLabelWrap}>
-              <span className={css.optionsLabel}>Smooth Animations</span>
-              <span className={css.optionsSubLabel}>Fluid folder collapse & icon turns</span>
+              <span className={css.optionsLabel}>{t('options.motionSmooth')}</span>
+              <span className={css.optionsSubLabel}>{t('options.motionSmoothHint')}</span>
             </div>
             <div
               className={`${css.switch} ${options.enableMotion ? css.switchActive : ''}`}
@@ -151,12 +153,12 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
         </div>
 
         <div className={css.optionsSection}>
-          <div className={css.optionsSectionTitle}>Workspace View</div>
+          <div className={css.optionsSectionTitle}>{t('options.workspace')}</div>
 
           <div className={css.optionsRow}>
             <div className={css.optionsLabelWrap}>
-              <span className={css.optionsLabel}>Show Hidden Files</span>
-              <span className={css.optionsSubLabel}>Include dotfiles and config directories</span>
+              <span className={css.optionsLabel}>{t('options.hidden')}</span>
+              <span className={css.optionsSubLabel}>{t('options.hiddenHint')}</span>
             </div>
             <div
               className={`${css.switch} ${options.showHiddenFiles ? css.switchActive : ''}`}
@@ -170,8 +172,8 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
 
           <div className={css.optionsRow}>
             <div className={css.optionsLabelWrap}>
-              <span className={css.optionsLabel}>Git Status Indicators</span>
-              <span className={css.optionsSubLabel}>Highlight modified & untracked files</span>
+              <span className={css.optionsLabel}>{t('options.git')}</span>
+              <span className={css.optionsSubLabel}>{t('options.gitHint')}</span>
             </div>
             <div
               className={`${css.switch} ${options.showGitBadges ? css.switchActive : ''}`}
@@ -185,8 +187,8 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
 
           <div className={css.optionsRow}>
             <div className={css.optionsLabelWrap}>
-              <span className={css.optionsLabel}>Compact Folders</span>
-              <span className={css.optionsSubLabel}>Chain single-child directory paths</span>
+              <span className={css.optionsLabel}>{t('options.compact')}</span>
+              <span className={css.optionsSubLabel}>{t('options.compactHint')}</span>
             </div>
             <div
               className={`${css.switch} ${options.compactFolders ? css.switchActive : ''}`}
@@ -200,11 +202,11 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
         </div>
 
         <div className={css.optionsSection}>
-          <div className={css.optionsSectionTitle}>Interaction</div>
+          <div className={css.optionsSectionTitle}>{t('options.interaction')}</div>
           <div className={css.optionsRow}>
             <div className={css.optionsLabelWrap}>
-              <span className={css.optionsLabel}>File Click Behavior</span>
-              <span className={css.optionsSubLabel}>Direct action when clicking a file</span>
+              <span className={css.optionsLabel}>{t('options.clickBehavior')}</span>
+              <span className={css.optionsSubLabel}>{t('options.clickBehaviorHint')}</span>
             </div>
           </div>
           <div className={css.segmentGroup} style={{ marginTop: '4px' }}>
@@ -213,14 +215,14 @@ export const ExplorerOptionsModal: React.FC<ExplorerOptionsModalProps> = ({
               className={`${css.segmentBtn} ${options.singleClickAction === 'select' ? css.segmentBtnActive : ''}`}
               onClick={() => handleActionChange('select')}
             >
-              Select / Focus
+              {t('options.clickSelect')}
             </button>
             <button
               type="button"
               className={`${css.segmentBtn} ${options.singleClickAction === 'mention' ? css.segmentBtnActive : ''}`}
               onClick={() => handleActionChange('mention')}
             >
-              Insert @Mention
+              {t('options.clickMention')}
             </button>
           </div>
         </div>

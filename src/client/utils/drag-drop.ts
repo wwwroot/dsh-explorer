@@ -1,4 +1,5 @@
 import { fetchFileContent } from './api.ts'
+import { createTranslator } from '../i18n.tsx'
 import {
   insertMentionToComposer,
   insertSnippetToComposer,
@@ -42,7 +43,7 @@ export function setupDragEnd(): void {
 
 let activeOverlay: HTMLDivElement | null = null
 
-function getOrCreateOverlay(targetEl: HTMLElement): HTMLDivElement {
+function getOrCreateOverlay(targetEl: HTMLElement, translate: (key: string) => string): HTMLDivElement {
   if (activeOverlay && document.body.contains(activeOverlay)) {
     return activeOverlay
   }
@@ -67,10 +68,10 @@ function getOrCreateOverlay(targetEl: HTMLElement): HTMLDivElement {
       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
         <path d="M8 2a.75.75 0 0 1 .75.75v8.69l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V2.75A.75.75 0 0 1 8 2z"/>
       </svg>
-      Drop at cursor to mention
+      ${translate('drag.mention')}
     </div>
     <div style="font-size: 11px; opacity: 0.9; color: #8b949e; background: rgba(22, 27, 34, 0.7); padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">
-      Hold <b>Alt</b> or <b>Shift</b> to embed code snippet
+      ${translate('drag.snippet')}
     </div>
   `
   activeOverlay = div
@@ -109,7 +110,7 @@ export function attachGlobalConversationDropListener(ctx: any): () => void {
     if (!container) return
 
     dragDepth += 1
-    const overlay = getOrCreateOverlay(container)
+    const overlay = getOrCreateOverlay(container, createTranslator(ctx))
     if (!container.contains(overlay)) {
       if (getComputedStyle(container).position === 'static') {
         container.style.position = 'relative'

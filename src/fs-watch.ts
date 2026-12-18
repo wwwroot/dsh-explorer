@@ -11,12 +11,36 @@ interface Subscriber {
 interface DirWatcher {
   watcher: FSWatcher
   subscribers: Set<Subscriber>
+  pending: Set<string>
+  timer: ReturnType<typeof setTimeout> | null
 }
 
 const dirWatchers = new Map<string, DirWatcher>()
 
+/** Debounce window for a burst of file system events. */
+const EVENT_COALESCE_MS = 120
+
+/**
+ * Paths whose churn never changes what the tree shows: version-control
+ * internals, dependency installs, caches, and editor swap files. Ignoring them
+ * keeps `git status` polling and `npm install` from refreshing the tree
+ * continuously.
+ */
+const IGNORED_SEGMENT = /(^|\/)(\.git|node_modules|\.dsh|__pycache__|\.cache|\.next|\.turbo|\.pnpm-store|\.venv)(\/|$)/i
+const IGNORED_FILE = /(\.swp|\.swx|\.tmp|\/4913|~|\.crswap|\.DS_Store|Thumbs\.db|\.idea\/workspace\.xml)$/i
+
+function isNoise(relativePath: string): boolean {
+  const normalised = relativePath.replace(/\\/g, '/')
+  if (!normalised) return false
+  return IGNORED_SEGMENT.test(normalised) || IGNORED_FILE.test(normalised)
+}
+
 function normalizeDirPath(d: string): string {
   return d.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+}
+
+function absoluteOf(baseDir: string, relativePath: string): string {
+  return `${baseDir.replace(/[\\/]+$/, '')}/${relativePath.replace(/^[\\/]+/, '')}`
 }
 
 function subscribeToDir(dir: string, subscriber: Subscriber): () => void {
@@ -25,24 +49,45 @@ function subscribeToDir(dir: string, subscriber: Subscriber): () => void {
   if (!entry) {
     try {
       const watcher = watch(dir, { recursive: true }, (eventType, filename) => {
-        invalidateDirectoryCache()
-        const payload = {
-          event: eventType,
-          filename: filename ? String(filename) : undefined,
-          timestamp: Date.now(),
+        const relativePath = filename ? String(filename) : ''
+
+        // Only the touched directory's listings can have changed.
+        if (relativePath) {
+          const changed = absoluteOf(dir, relativePath)
+          invalidateDirectoryCache(changed)
+          invalidateDirectoryCache(changed.slice(0, Math.max(changed.lastIndexOf('/'), changed.lastIndexOf('\\'))))
         }
+
+        if (relativePath && isNoise(relativePath)) return
+
         const current = dirWatchers.get(norm)
-        if (current) {
-          for (const sub of current.subscribers) {
+        if (!current) return
+        if (relativePath) current.pending.add(relativePath)
+
+        // Coalesce the burst: one notification per quiet window instead of one
+        // per file system event (a single save can emit several).
+        if (current.timer) clearTimeout(current.timer)
+        current.timer = setTimeout(() => {
+          const target = dirWatchers.get(norm)
+          if (!target) return
+          target.timer = null
+          const payload = {
+            event: eventType,
+            paths: Array.from(target.pending),
+            filename: relativePath || undefined,
+            timestamp: Date.now(),
+          }
+          target.pending.clear()
+          for (const sub of target.subscribers) {
             try {
               sub.send(payload)
             } catch {
               // ignore individual send failures
             }
           }
-        }
+        }, EVENT_COALESCE_MS)
       })
-      entry = { watcher, subscribers: new Set() }
+      entry = { watcher, subscribers: new Set(), pending: new Set(), timer: null }
       dirWatchers.set(norm, entry)
     } catch (err) {
       console.warn('[dsh-explorer] recursive watch failed on', dir, err)
@@ -57,6 +102,7 @@ function subscribeToDir(dir: string, subscriber: Subscriber): () => void {
     if (entry) {
       entry.subscribers.delete(subscriber)
       if (entry.subscribers.size === 0) {
+        if (entry.timer) clearTimeout(entry.timer)
         try {
           entry.watcher.close()
         } catch {}
@@ -161,6 +207,7 @@ export function createFsWatcherServer(): {
 
     close: () => {
       for (const entry of dirWatchers.values()) {
+        if (entry.timer) clearTimeout(entry.timer)
         for (const sub of entry.subscribers) {
           sub.close()
         }

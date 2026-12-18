@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import css from '../explorer.module.css'
 import type { FsEntry } from '../utils/api.ts'
 import { renderFileIcon } from '../utils/vscode-theme.tsx'
+import { useT } from '../i18n.tsx'
 
 interface ExplorerDeleteModalProps {
   entry: FsEntry
@@ -20,6 +21,7 @@ export const ExplorerDeleteModal: React.FC<ExplorerDeleteModalProps> = ({
   const [error, setError] = useState<string | null>(null)
   const cancelBtnRef = useRef<HTMLButtonElement>(null)
   const modalRef = useRef<HTMLDivElement>(null)
+  const t = useT()
 
   useEffect(() => {
     cancelBtnRef.current?.focus()
@@ -53,7 +55,7 @@ export const ExplorerDeleteModal: React.FC<ExplorerDeleteModalProps> = ({
       await onConfirm()
       onClose()
     } catch (err: any) {
-      setError(err?.message || 'Failed to delete')
+      setError(err?.message || t('delete.failed'))
       setLoading(false)
     }
   }
@@ -66,9 +68,9 @@ export const ExplorerDeleteModal: React.FC<ExplorerDeleteModalProps> = ({
             <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
               <path d="M6.5 1h3a.5.5 0 0 1 .5.5v1H14a.5.5 0 0 1 0 1h-.6l-.8 11.2A2 2 0 0 1 10.6 16H5.4a2 2 0 0 1-2-1.8L2.6 3.5H2a.5.5 0 0 1 0-1h4v-1a.5.5 0 0 1 .5-.5zM7 2v.5h2V2H7zm-2.4 12.4a1 1 0 0 0 1 .6h5.2a1 1 0 0 0 1-.9L12.4 3.5H3.6l.8 10.9h.2zm2.9-9.9a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-1 0v-7a.5.5 0 0 1 .5-.5zm3 0a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-1 0v-7a.5.5 0 0 1 .5-.5z" />
             </svg>
-            <span>{entry.isDir ? 'Delete Folder' : 'Delete File'}</span>
+            <span>{entry.isDir ? t('delete.title.dir') : t('delete.title.file')}</span>
           </div>
-          <button className={css.optionsIconBtn} title="Close" onClick={onClose}>
+          <button className={css.optionsIconBtn} title={t('options.close')} onClick={onClose}>
             <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
               <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z" />
             </svg>
@@ -77,7 +79,7 @@ export const ExplorerDeleteModal: React.FC<ExplorerDeleteModalProps> = ({
 
         <div className={css.modalBody}>
           <div>
-            Are you sure you want to permanently delete this {entry.isDir ? 'directory' : 'file'}?
+            {entry.isDir ? t('delete.confirm.dir') : t('delete.confirm.file')}
           </div>
 
           <div className={css.modalItemPreview}>
@@ -91,9 +93,7 @@ export const ExplorerDeleteModal: React.FC<ExplorerDeleteModalProps> = ({
           </div>
 
           {entry.isDir && (
-            <div className={css.modalWarning}>
-              Warning: All nested files and subdirectories inside this folder will be permanently removed.
-            </div>
+            <div className={css.modalWarning}>{t('delete.warning')}</div>
           )}
 
           {error && <div className={css.modalErrorBanner}>{error}</div>}
@@ -107,7 +107,7 @@ export const ExplorerDeleteModal: React.FC<ExplorerDeleteModalProps> = ({
             onClick={onClose}
             disabled={loading}
           >
-            Cancel
+            {t('delete.cancel')}
           </button>
           <button
             type="button"
@@ -115,7 +115,7 @@ export const ExplorerDeleteModal: React.FC<ExplorerDeleteModalProps> = ({
             onClick={handleDelete}
             disabled={loading}
           >
-            {loading ? 'Deleting...' : 'Delete'}
+            {loading ? t('delete.deleting') : t('delete.confirm')}
           </button>
         </div>
       </div>
